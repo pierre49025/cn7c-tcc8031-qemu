@@ -1,0 +1,5 @@
+# 短命令，避免串口长行被截断
+am start -n com.humaxdigital.carlife/.CarLifeActivity
+sleep 15
+dumpsys window windows | grep -i carlife
+dumpsys window | grep -E "app=|mStable|mLastSystemDecorRect"

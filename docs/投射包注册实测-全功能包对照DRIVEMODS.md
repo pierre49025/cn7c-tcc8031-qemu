@@ -138,7 +138,25 @@ E PackageManager: Adding duplicate shared id: 1000 name=lxm.app.menu
    在模拟器里可以挂 i2c-3 从机 0x10 + `offline-mfi/certificate.p7b` 做应答，
    但**包本身必须是签过平台证书的**，这一步绕不过去。
 3. **全屏 CarLife**：与包无关，是 `HumaxCarlife` 的窗口/layout 与车机底栏（空调栏）叠放问题。
-   本轮没有推进，历史资料在 `CarPlay实现体与产品层_补齐方案.md`、`C路线-*.md`。
+   本轮拿到了第一手几何数据（见下），但没到"能全屏"那一步。
+
+   ```
+   $ dumpsys window | grep -E "app=|mStable"
+   init=1920x720 160dpi cur=1920x720 app=1920x630 rng=720x630-1920x1872
+   mStable=[0,0][1920,720]
+   mStableFullscreen=[0,0][1920,720]
+   ```
+
+   屏幕 1920×720 / 160 dpi，但 **WM 给应用层的可用区是 1920×630** —— 底部 90 px
+   被一条常驻栏占掉（`mStable` 仍是 720，说明栏是"内缩"而不是"覆盖"）。
+   这正是"原车包不满屏 / 替换包全屏但退出键错位"的几何根源：
+   要么让投影窗口变成 `TYPE_…_OVERLAY` 覆盖式（栏画在上面），
+   要么改栏的 inset 策略，让 app 拿到 1920×720。两者都不是改 APK 资源能解决的。
+
+   另外 `com.humaxdigital.carlife` **没有 LAUNCHER activity**（`monkey -c LAUNCHER`
+   报 `** No activities found to run`），它是被投射服务/USB 接入事件拉起的，
+   所以要复现它的窗口必须走真实投射触发，不能点图标。
+
 
 ---
 

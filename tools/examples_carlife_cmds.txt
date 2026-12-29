@@ -1,0 +1,8 @@
+# 全屏 CarLife：把 CarLife 拉起来，看它的窗口边界和系统栏 inset
+cmd package resolve-activity --brief com.humaxdigital.carlife
+monkey -p com.humaxdigital.carlife -c android.intent.category.LAUNCHER 1
+sleep 25
+dumpsys window windows | grep -E "Window #|mFrame=|frame=|mAttrs" | head -24
+dumpsys window displays | head -24
+wm size
+wm density
