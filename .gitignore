@@ -1,0 +1,16 @@
+# 固件镜像、APK、密钥、许可证文件一律不入库
+*.img
+*.bin
+*.apk
+*.apk.bak
+*.pem
+*.rsa
+*.der
+*.p7b
+lic/
+dm/
+__pycache__/
+*.pyc
+run_*.log
+*.log
+dist/*.zip
