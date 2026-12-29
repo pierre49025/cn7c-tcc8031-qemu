@@ -94,11 +94,10 @@ class Ext4RW:
                 blk_no = base_block + bit
                 if blk_no >= self.blocks_count:
                     break
-                if bm[bit // 8] & (1 << (7 - bit % 8)):
+                if bm[bit // 8] & (1 << (bit % 8)):
                     continue
-                bm[bit // 8] |= (1 << (7 - bit % 8))
+                bm[bit // 8] |= (1 << (bit % 8))
                 out.append(blk_no)
-                self.gd_set_u16(g, 0x0C, self.gd_u16(g, 0x0C) - 1)
             if len(out) >= n:
                 break
         if len(out) < n:
@@ -114,12 +113,9 @@ class Ext4RW:
                 ino = g * self.ipg + bit + 1
                 if ino > self.inodes_count:
                     break
-                if bm[bit // 8] & (1 << (7 - bit % 8)):
+                if bm[bit // 8] & (1 << (bit % 8)):
                     continue
-                bm[bit // 8] |= (1 << (7 - bit % 8))
-                self.gd_set_u16(g, 0x0E, self.gd_u16(g, 0x0E) - 1)
-                free = struct.unpack_from('<I', self.sb, 0x10)[0] - 1
-                self.sb_set_u32(0x10, free)
+                bm[bit // 8] |= (1 << (bit % 8))
                 return ino
         raise RuntimeError('no free inode')
 
@@ -146,7 +142,11 @@ class Ext4RW:
         struct.pack_into('<H', raw, 24, 0)         # gid
         struct.pack_into('<H', raw, 26, 1 if not flag_dir else 2)
         struct.pack_into('<I', raw, 28, blocks512)
-        struct.pack_into('<I', raw, 32, 0)         # flags
+        # EXT4_EXTENTS_FL (0x80000) 必须置位：不置位时内核把 i_block 当传统
+        # block map 解析，会把 extent header 的 0xF30A 当块号，报
+        # "ext4_iget: invalid block" 并拒绝该 inode（我们的 Python reader
+        # 无条件按 extent 解析，所以只有客机内核能暴露这个 bug）。
+        struct.pack_into('<I', raw, 32, 0x00080000 if extents else 0)
         struct.pack_into('<I', raw, 108, size >> 32)
         iblock, extra = self._build_iblock(extents or [])
         raw[40:100] = iblock.ljust(60, b'\x00')[:60]
@@ -294,11 +294,75 @@ class Ext4RW:
             raise RuntimeError('cannot add file entry %s' % name)
         return ino
 
-    def close(self):
-        for g in list(self.bitmaps) + []:
+    # ---------------- group descriptor checksum (crc16) ----------------
+    _CRC16_TABLE = None
+
+    @classmethod
+    def _crc16_table(cls):
+        if cls._CRC16_TABLE is None:
+            t = []
+            for i in range(256):
+                c = i
+                for _ in range(8):
+                    c = (c >> 1) ^ 0xA001 if c & 1 else c >> 1
+                t.append(c)
+            cls._CRC16_TABLE = t
+        return cls._CRC16_TABLE
+
+    @classmethod
+    def _crc16(cls, crc, data):
+        table = cls._crc16_table()
+        for b in data:
+            crc = (crc >> 8) ^ table[(crc ^ b) & 0xFF]
+        return crc
+
+    def fix_gd_checksums(self):
+        """Recompute every group descriptor checksum.
+
+        内核在挂载时真的会校验它（去掉 checksum 改一个计数字段就起不来），
+        算法是 crc16(poly=0x8005 反射)：uuid 打底 -> 组号 4 字节 LE -> 描述符前 0x1E 字节。
+        """
+        uuid = bytes(self.sb[0x68:0x78])
+        for g in range(self.ngroups):
+            gd = bytearray(self.gd[g])
+            c = self._crc16(0xFFFF, uuid)
+            c = self._crc16(c, struct.pack('<I', g))
+            c = self._crc16(c, bytes(gd[:0x1E]))
+            struct.pack_into('<H', gd, 0x1E, c)
+            self.gd_set_u16(g, 0x1E, c)
+
+    def fix_counts(self):
+        """Recompute per-group free counts from the bitmaps and rewrite the superblock totals.
+
+        这张由 make_ext4fs 生成的镜像里每组的 free_blocks 全是 0（惰性初始化留的空壳），
+        所以“分配时减一”会直接回绕成 65535，挂载时被内核判为非法。这里统一按位图重算。
+        """
+        total_free_b = 0
+        total_free_i = 0
+        for g in range(self.ngroups):
+            grp_blocks = min(self.bpg, self.blocks_count - self.first_data_block - g * self.bpg)
+            bm = self.block_bitmap(g)
+            used_b = sum(bin(bm[k]).count('1') for k in range((grp_blocks + 7) // 8))
+            free_b = grp_blocks - used_b
+            grp_inodes = min(self.ipg, self.inodes_count - g * self.ipg)
+            im = self.inode_bitmap(g)
+            used_i = sum(bin(im[k]).count('1') for k in range((grp_inodes + 7) // 8))
+            free_i = grp_inodes - used_i
+            total_free_b += free_b
+            total_free_i += free_i
+            self.gd_set_u16(g, 0x0C, free_b)
+            self.gd_set_u16(g, 0x0E, free_i)
+        self.sb_set_u32(0x0C, total_free_b)
+        self.sb_set_u32(0x10, total_free_i)
+        for g in list(self.bitmaps) + [x for x in self.imaps if x not in self.bitmaps]:
             self._sync_bitmaps(g)
+        self.fix_gd_checksums()
+        return total_free_b, total_free_i
+
+    def close(self):
         self.f.close()
 
 
 if __name__ == '__main__':
     print('module')
+

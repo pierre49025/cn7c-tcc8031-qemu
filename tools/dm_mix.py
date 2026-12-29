@@ -38,5 +38,6 @@ for parent, items in TINY.items():
         fs.write_file(pino, name, data)
         print('write /%-20s %9d B' % (name, len(data)))
 
+print("counts", fs.fix_counts())
 fs.close()
 print('done in %.1fs' % (time.time() - t0))

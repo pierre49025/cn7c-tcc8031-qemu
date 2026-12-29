@@ -86,3 +86,15 @@ ALL OK
 `emmc_mix.img` 是整盘镜像，按 `system_emmc.img` 同样的分区布局使用；单独出包时只需
 取 `system_mix.img` 覆盖 system 分区、`伊兰特全功能包/vendor.img` 覆盖 vendor 分区。
 刷写前保留原盘，本包未经真机验证。
+
+---
+
+## 修订（2026-12-31 深夜，结论有变化，请看 `投射包注册实测-全功能包对照DRIVEMODS.md`）
+
+1. 本文档早期版本把注入的 DST 设成了 DRIVEMODS 自己的 `system_custom.img`，
+   同一目录里写出了第二份同名 dirent，客机 PackageManager 报
+   `Split name null defined more than once`；正确基准是「伊兰特全功能包」的 `system.img`。
+2. 修掉 `i_flags` 缺 `EXT4_EXTENTS_FL` 后，注入文件才真正能被客机内核读到。
+3. 结论更正：四个投射包在「全功能包」里**一个都不会被注册**——
+   `CarPlay.apk`/`AndroidAuto.apk` 在 DRIVEMODS 原生镜像里同样不注册（空壳 + 平台签名绑定
+   + v3 签名自校验不过）。"补包即出 CarPlay"的假设已证伪。

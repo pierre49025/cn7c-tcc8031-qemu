@@ -1,0 +1,4 @@
+# emmc_full: 全功能包 + 四个投射包，看 PM 认不认、以及为什么
+getprop sys.boot_completed
+pm list packages -f | grep -iE "carplay|carlife|androidauto|projected|lxm"
+logcat -d -b all | grep -iE "shared user|signature|carplay|androidauto|projected|lxm" | tail -25
