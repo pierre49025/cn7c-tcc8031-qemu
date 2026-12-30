@@ -689,7 +689,7 @@ def main():
     hud_surf = None
     # 常驻的第二行提示：这台模型不执行 Mali job，客机画出的任何东西都不会有像素。
     # 有了这行字，看到全黑就不会再被误判成"固件/改包把画面弄坏了"。
-    gpu_note = "Mali job 未实现 → 界面恒黑，属模型限制，非固件问题"
+    gpu_note = "GL 路径(Mali job)未实现 → 纯 GL 界面黑；开软件UI(ro.kernel.qemu=1+qemu.gles=0)+自写软HWC 才有画面"
     gpu_surf = font.render(gpu_note, True, (240, 190, 120))
     status = "等待 QEMU 帧 ... (TCC8031_FB_SHM=%s)" % args.shm
     status_surf = font_big.render(status, True, (205, 205, 210))
