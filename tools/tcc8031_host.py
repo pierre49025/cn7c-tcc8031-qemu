@@ -765,6 +765,12 @@ def main():
                         fit_done = True
                 surf = pygame.image.frombuffer(
                     data, (h["w"], h["h"]), "BGRA").convert()
+                # Optional horizontal flip for builds that push the scanout
+                # rows in reverse order.  Measured: the current build pushes
+                # them the right way round (the desktop reads correctly), so
+                # the flip is OFF by default; set TCC8031_MIRROR_H=1 to force.
+                if os.environ.get("TCC8031_MIRROR_H", "0") == "1":
+                    surf = pygame.transform.flip(surf, True, False)
                 surfsize = (h["w"], h["h"])
                 if args.screenshot and not shot_done and frames >= args.screenshot_frames:
                     want_shot = True
