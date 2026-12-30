@@ -388,6 +388,14 @@ def launch_qemu(shm, logpath, testpattern, mem_mb=2048, dtb="", smp=1):
                             cwd=e2e.ROOT, env=env)
     print("[host] launched QEMU pid=%d serial=127.0.0.1:%d" %
           (proc.pid, port), flush=True)
+
+    def _watch(p):
+        rc = p.wait()
+        print("[host] QEMU exited early rc=%r at %s"
+              % (rc, time.strftime("%H:%M:%S")), flush=True)
+
+    import threading
+    threading.Thread(target=_watch, args=(proc,), daemon=True).start()
     return proc, "127.0.0.1:%d" % port
 
 
@@ -679,6 +687,10 @@ def main():
     next_stats = t0 + 5.0
     hud_text = ""
     hud_surf = None
+    # 常驻的第二行提示：这台模型不执行 Mali job，客机画出的任何东西都不会有像素。
+    # 有了这行字，看到全黑就不会再被误判成"固件/改包把画面弄坏了"。
+    gpu_note = "Mali job 未实现 → 界面恒黑，属模型限制，非固件问题"
+    gpu_surf = font.render(gpu_note, True, (240, 190, 120))
     status = "等待 QEMU 帧 ... (TCC8031_FB_SHM=%s)" % args.shm
     status_surf = font_big.render(status, True, (205, 205, 210))
 
@@ -859,6 +871,12 @@ def main():
                 bg.fill((0, 0, 0, 150))
                 screen.blit(bg, (8, 8))
                 screen.blit(hud_surf, (8 + pad, 8 + pad))
+                y2 = 8 + pad * 2 + hud_surf.get_height()
+                bg2 = pygame.Surface((gpu_surf.get_width() + pad * 2,
+                                      gpu_surf.get_height() + pad * 2), pygame.SRCALPHA)
+                bg2.fill((0, 0, 0, 150))
+                screen.blit(bg2, (8, y2))
+                screen.blit(gpu_surf, (8 + pad, y2 + pad))
         else:
             screen.fill((12, 12, 14))
             screen.blit(status_surf, ((win_w - status_surf.get_width()) // 2,
