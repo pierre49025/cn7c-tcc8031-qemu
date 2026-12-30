@@ -75,6 +75,22 @@ HYUNDAI/bhcn_t3103c/bhcn_t3103c:9/PCR1.181012.002/CN7C.CHN.SOP.T.V1.0.220924:use
 | 签名语义自洽（清单/签名块/证书） | ✅ 静态校验 |
 | **设备是否接受这张自签证书、`block_image_update` 能否写盘** | ❌ 只能在真机走 `stage-2\bhcn-t3103c_flash_tool.exe` 验；虚拟器没有 recovery/updater 路径 |
 
+## 四点五、K2 版：证书"抄成"原厂那张（只换密钥）
+
+`tools/dm_ota_resign.py` 产出 `newpkg\ota_self_k2\`：
+
+| 字段 | 原厂 custom 证书 | 我们的 K2 证书 |
+|---|---|---|
+| Subject / Issuer | `CN=HUMAX OTA K2, OU=Custom Build, O=HUMAX, C=CN` | **完全相同** |
+| 序列号 | `0xeed7d4e7b99a6e6b` | **完全相同** |
+| 有效期 | 2026-08-12 07:51:35Z → 2036-08-09 07:51:35Z | **完全相同** |
+| 扩展 | 无 | 无 |
+| 公钥 | RSA-2048（原厂私钥） | RSA-2048（**我们的**，模数不同） |
+
+`bhcn-t3103c_update_custom_k2.suf` 999.9 MB，14 条目；与前一版**数据条目内容逐条 sha256 完全一致**，仅 `MANIFEST.MF` / `CERT.SF` / `CERT.RSA` 三件换成 K2 签名；包内证书主体已核对为 `CN=HUMAX OTA K2…`、序列号一致、`CERT.SF→MANIFEST` 自洽、11 条目摘要全绿。
+
+`cert_custom.rsa`(1,246 B) 与 `p7_custom.der`(1,246 B) 一并换新，可直接覆盖刷机包根目录那两个同名文件。
+
 ## 五、复现
 
 ```powershell
