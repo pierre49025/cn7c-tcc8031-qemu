@@ -1,0 +1,4 @@
+# 用"从自制 OTA 包还原出来的镜像"起机，证明包内容 == 上机内容
+cat /system/etc/init/zz_console.rc
+pm list packages -f | grep -i carlife
+getprop ro.build.fingerprint
