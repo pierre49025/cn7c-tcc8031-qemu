@@ -30,6 +30,7 @@ def main():
     ap.add_argument("--act", default="android.settings.SETTINGS")
     ap.add_argument("--pa2", default="", help="第二个候选扫描地址，脚本会周期性切换")
     ap.add_argument("--keys", default="", help="额外要发的 keyevent，逗号分隔")
+    ap.add_argument("--pre", default="", help="console 就绪后、起应用前要执行的额外命令，逗号分隔")
     args = ap.parse_args()
 
     disk = args.disk if os.path.isabs(args.disk) else os.path.join(HERE, args.disk)
@@ -74,6 +75,9 @@ def main():
                           "echo 1 > /sys/devices/platform/lcd/onoff",
                           "settings put global device_provisioned 1",
                           "settings put secure user_setup_complete 1"):
+                    txt, done = ser.run(c, maxwait=25)
+                    log("$ %s done=%s" % (c, done))
+                for c in [x.strip() for x in args.pre.split(",") if x.strip()]:
                     txt, done = ser.run(c, maxwait=25)
                     log("$ %s done=%s" % (c, done))
             if brought and not launched and time.time() - t0 > last_try + 10:

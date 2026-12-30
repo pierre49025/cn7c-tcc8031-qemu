@@ -34,10 +34,10 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(ROOT, "qemu_work")
-QEMU = os.path.join(ROOT, "qemu-src", "build", "qemu-system-arm.exe")
+QEMU = os.environ.get("TCC8031_QEMU") or os.path.join(ROOT, "qemu-src", "build", "qemu-system-arm.exe")
 KERNEL = os.path.join(ROOT, ".workbuddy", "main_zImage")
 DTB = os.path.join(ROOT, ".workbuddy", "main.dtb")
-DISK = os.path.join(WORK, "system_emmc.img")
+DISK = os.environ.get("TCC8031_DISK") or os.path.join(WORK, "system_emmc.img")
 APPEND_BASE = ("root=PARTUUID=a5e2c1d4-6b7f-4e8a-9c3d-1f2e3d4c5b6a rootwait rw "
                "init=/init console=ttyAMA0,115200 androidboot.selinux=permissive")
 # Console loglevel.  The guest drivers (tps254900 charger, goodix-ts, tca
